@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中文搜像素图 · 140 万张 CC0</title>
+<style>
+  :root { color-scheme: light; --bg:#f6f7f9; --card:#fff; --line:#e4e7ec; --ink:#1d2433; --sub:#667085; --accent:#3b5bdb; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif; }
+  header { background:#1d2433; color:#fff; padding:22px 16px 18px; text-align:center; }
+  header h1 { margin:0 0 6px; font-size:21px; letter-spacing:.5px; }
+  header p { margin:0; font-size:13px; opacity:.75; }
+  main { max-width:1120px; margin:0 auto; padding:20px 16px 60px; }
+  form { display:flex; gap:8px; }
+  input { flex:1; padding:12px 14px; font-size:16px; border:1px solid var(--line); border-radius:8px; background:var(--card); outline:none; }
+  input:focus { border-color:var(--accent); box-shadow:0 0 0 3px rgba(59,91,219,.12); }
+  button { padding:12px 22px; font-size:15px; font-weight:600; color:#fff; background:var(--accent); border:0; border-radius:8px; cursor:pointer; }
+  button:disabled { opacity:.6; cursor:wait; }
+  .hints { margin:10px 0 18px; font-size:13px; color:var(--sub); }
+  .hints span { display:inline-block; background:var(--card); border:1px solid var(--line); border-radius:14px; padding:3px 10px; margin:0 6px 6px 0; cursor:pointer; }
+  .hints span:hover { border-color:var(--accent); color:var(--accent); }
+  .meta { font-size:13px; color:var(--sub); margin:0 0 14px; min-height:20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:12px; }
+  .cell { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; text-align:center; }
+  .cell img { width:96px; height:96px; image-rendering:pixelated; background:repeating-conic-gradient(#f0f1f4 0% 25%, #fff 0% 50%) 50%/16px 16px; border-radius:6px; }
+  .cell .caption { margin-top:8px; font-size:12px; color:var(--ink); line-height:1.35; min-height:32px; }
+  .cell .id { margin-top:4px; font-size:11px; color:var(--sub); }
+  .empty { padding:48px 12px; text-align:center; color:var(--sub); font-size:14px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>中文搜像素图</h1>
+  <p>1,409,404 张 16×16 CC0 像素图 · 输入中文，找出相关图片</p>
+</header>
+<main>
+  <form id="form">
+    <input id="q" type="text" autocomplete="off" placeholder="例如：红色的龙、血瓶、骷髅兵、剑,盾牌,钥匙" autofocus>
+    <button id="go" type="submit">搜索</button>
+  </form>
+  <div class="hints">试试：<span>红色的龙</span><span>血瓶</span><span>骷髅兵</span><span>宝箱</span><span>绿色的史莱姆</span><span>剑</span></div>
+  <p class="meta" id="meta"></p>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty">输入中文或英文关键词开始搜索。</div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const form = $('form'), q = $('q'), go = $('go'), meta = $('meta'), grid = $('grid'), empty = $('empty');
+
+async function run(text) {
+  if (!text.trim()) return;
+  q.value = text;
+  go.disabled = true; meta.textContent = '搜索中…'; empty.style.display = 'none'; grid.innerHTML = '';
+  try {
+    const res = await fetch('/api/search?q=' + encodeURIComponent(text) + '&n=48');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || '请求失败');
+    const parts = ['中文「' + data.query + '」→ 英文「' + data.english + '」', '匹配 ' + data.matched.toLocaleString() + ' 张，显示前 ' + data.results.length + ' 张', '耗时 ' + data.elapsedMs + ' ms'];
+    if (data.unknown && data.unknown.length) parts.push('未识别字：' + data.unknown.join('、'));
+    meta.textContent = parts.join(' · ');
+    if (!data.results.length) {
+      empty.textContent = '没有匹配结果。可尝试更具体的英文词，例如 "door key"。';
+      empty.style.display = 'block';
+      return;
+    }
+    grid.innerHTML = data.results.map((r) =>
+      '<div class="cell"><img src="/sprite.png?id=' + r.id + '&scale=10" alt="' + escapeHtml(r.caption) + '" loading="lazy">' +
+      '<div class="caption">' + escapeHtml(r.caption) + '</div><div class="id">#' + r.id + ' · ' + escapeHtml(r.subject) + '</div></div>'
+    ).join('');
+  } catch (err) {
+    meta.textContent = '';
+    empty.textContent = '搜索失败：' + err.message;
+    empty.style.display = 'block';
+  } finally { go.disabled = false; }
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+form.addEventListener('submit', (e) => { e.preventDefault(); run(q.value); });
+document.querySelectorAll('.hints span').forEach((el) => el.addEventListener('click', () => run(el.textContent)));
+</script>
+</body>
+</html>
